@@ -49,7 +49,9 @@ non-matching in `Include` and `Exclude`.
 
 A group's rules are listed on its resource profile in C1 under
 `include_rules`, `require_rules` and `exclude_rules`, so you can see which
-conditions were not applied. With `log-level` set to `debug`, the connector
+conditions were not applied. Each list shows its first 25 rules, and
+`include_rule_count`, `require_rule_count` and `exclude_rule_count` give the
+full number. With `log-level` set to `debug`, the connector
 also logs each affected group during sync.
 
 <Note>
@@ -97,11 +99,11 @@ requests cannot be carried out:
 | :--- | :--- |
 | Grant to someone a `Require` or `Exclude` rule keeps out | **Refused.** Change that rule in Cloudflare first. |
 | Grant to someone already admitted by a broad rule (`everyone`, `email_domain`) | **No change.** They already have access. |
-| Revoke from someone whose access comes from a broad rule | **Refused.** That rule governs other members too. Change it in Cloudflare instead. |
-| Revoke from someone whose `email` rule is the only rule in a group's `Include` list | **Refused.** Cloudflare rejects a group with an empty `Include` list. Delete or edit the group in Cloudflare instead. |
+| Revoke from someone whose access comes from a broad rule | **Not offered.** That rule governs other members too. Change it in Cloudflare instead. |
+| Revoke from someone whose `email` rule is the only rule in a group's `Include` list | **Not offered.** Cloudflare rejects a group with an empty `Include` list. Delete or edit the group in Cloudflare instead. |
 | Revoke from someone who is not a member | **No change.** |
 
-Membership that comes from a nested Access group cannot be revoked here
+Membership that comes from a nested Access group is not revocable here
 either: the member belongs to the referenced group, not to this one.
 
 ## Gather Cloudflare Zero Trust credentials
