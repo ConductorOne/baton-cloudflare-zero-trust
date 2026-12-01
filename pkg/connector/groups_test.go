@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/conductorone/baton-cloudflare-zero-trust/pkg/client"
+	v2 "github.com/conductorone/baton-sdk/pb/c1/connector/v2"
 	rs "github.com/conductorone/baton-sdk/pkg/types/resource"
 	"github.com/stretchr/testify/require"
 )
@@ -298,4 +299,34 @@ func TestGetEmailFromUserTrait_EmptyProfileValue(t *testing.T) {
 
 	require.Error(t, err, "an unresolvable address must be an error, not an empty string")
 	require.Empty(t, email)
+}
+
+func TestGroupGrantsBatch(t *testing.T) {
+	groups := make([]client.AccessGroup, 5)
+	grantsOf := func(n int) func(*client.AccessGroup) []*v2.Grant {
+		return func(*client.AccessGroup) []*v2.Grant { return make([]*v2.Grant, n) }
+	}
+
+	tests := []struct {
+		name      string
+		start     int
+		perGroup  int
+		wantCount int
+		wantNext  int
+	}{
+		{"all groups fit", 0, 10, 50, 5},
+		{"resumes from offset", 3, 10, 20, 5},
+		{"stops at the first group boundary past the limit", 0, maxGrantsPerResponse/2 + 1, maxGrantsPerResponse + 2, 2},
+		{"one group over the limit is returned whole", 0, maxGrantsPerResponse * 3, maxGrantsPerResponse * 3, 1},
+		{"no grants still walks every group", 0, 0, 0, 5},
+		{"offset past the end returns nothing", 5, 10, 0, 5},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, next := groupGrantsBatch(groups, tt.start, grantsOf(tt.perGroup))
+			require.Len(t, got, tt.wantCount)
+			require.Equal(t, tt.wantNext, next)
+		})
+	}
 }

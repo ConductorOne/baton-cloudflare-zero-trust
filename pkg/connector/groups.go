@@ -185,12 +185,21 @@ func (g *groupBuilder) Grants(_ context.Context, _ *v2.Resource, _ rs.SyncOpAttr
 	return nil, nil, nil
 }
 
-// groupGrantsCursor is GrantsForResourceType's page token: the first call
-// emits the nested-group grants, and each later call evaluates one page of
-// members against every group.
+// maxGrantsPerResponse bounds how many grants one GrantsForResourceType call
+// returns. The hosted connector answers through a synchronous Lambda
+// invocation, whose response is capped at 6 MiB, and a grant encodes to a few
+// hundred bytes. A batch is cut at a group boundary, so it can run over by one
+// group's grants: up to one member page, or one group's nested-group rules.
+const maxGrantsPerResponse = 2000
+
+// groupGrantsCursor is GrantsForResourceType's page token. The nested-group
+// grants are emitted first, then each page of members is evaluated against
+// every group. Group is the index into the stored groups where the next batch
+// starts, within the nested pass or within the current member page.
 type groupGrantsCursor struct {
 	NestedDone bool   `json:"nested_done,omitempty"`
 	MemberPage string `json:"member_page,omitempty"`
+	Group      int    `json:"group,omitempty"`
 }
 
 // GrantsForResourceType emits membership grants for every group. Cloudflare
@@ -216,11 +225,14 @@ func (g *groupBuilder) GrantsForResourceType(ctx context.Context, _ string, opts
 	}
 
 	if !cursor.NestedDone {
-		var rv []*v2.Grant
-		for i := range groups {
-			rv = append(rv, g.nestedGroupGrants(ctx, &groups[i])...)
+		rv, next := groupGrantsBatch(groups, cursor.Group, func(group *client.AccessGroup) []*v2.Grant {
+			return g.nestedGroupGrants(ctx, group)
+		})
+		nextCursor := groupGrantsCursor{NestedDone: true}
+		if next < len(groups) {
+			nextCursor = groupGrantsCursor{Group: next}
 		}
-		results, err := nextGroupGrantsPage(groupGrantsCursor{NestedDone: true})
+		results, err := nextGroupGrantsPage(nextCursor)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -232,21 +244,39 @@ func (g *groupBuilder) GrantsForResourceType(ctx context.Context, _ string, opts
 		return nil, nil, wrapError(err, "failed to list members")
 	}
 
-	var rv []*v2.Grant
-	for i := range groups {
-		rv = append(rv, g.memberGrants(&groups[i], members)...)
-	}
+	rv, next := groupGrantsBatch(groups, cursor.Group, func(group *client.AccessGroup) []*v2.Grant {
+		return g.memberGrants(group, members)
+	})
 
-	if nextMemberPage == "" {
+	var nextCursor groupGrantsCursor
+	switch {
+	case next < len(groups):
+		// The same member page is fetched again for the remaining groups.
+		nextCursor = groupGrantsCursor{NestedDone: true, MemberPage: cursor.MemberPage, Group: next}
+	case nextMemberPage != "":
+		nextCursor = groupGrantsCursor{NestedDone: true, MemberPage: nextMemberPage}
+	default:
 		return rv, &rs.SyncOpResults{Annotations: annos}, nil
 	}
 
-	results, err := nextGroupGrantsPage(groupGrantsCursor{NestedDone: true, MemberPage: nextMemberPage})
+	results, err := nextGroupGrantsPage(nextCursor)
 	if err != nil {
 		return nil, nil, err
 	}
 	results.Annotations = annos
 	return rv, results, nil
+}
+
+// groupGrantsBatch collects grantsFor over groups from start, stopping at the
+// first group boundary at or past maxGrantsPerResponse. It returns the grants
+// and the index of the first group not yet processed, len(groups) when done.
+func groupGrantsBatch(groups []client.AccessGroup, start int, grantsFor func(*client.AccessGroup) []*v2.Grant) ([]*v2.Grant, int) {
+	var rv []*v2.Grant
+	i := start
+	for ; i < len(groups) && len(rv) < maxGrantsPerResponse; i++ {
+		rv = append(rv, grantsFor(&groups[i])...)
+	}
+	return rv, i
 }
 
 func nextGroupGrantsPage(cursor groupGrantsCursor) (*rs.SyncOpResults, error) {
@@ -459,10 +489,9 @@ func (g *groupBuilder) Grant(ctx context.Context, principal *v2.Resource, entitl
 		)
 	}
 
-	// The update replaces the whole Include list read above, and Access groups
-	// have no etag or conditional update. A concurrent Grant or Revoke on the
-	// same group, or an edit in the dashboard, landing between the read and
-	// the write is overwritten.
+	// The update replaces the whole Include list read above, so a concurrent
+	// Grant or Revoke on the same group, or a dashboard edit landing between
+	// the read and the write, is overwritten.
 	include := append(append([]interface{}{}, group.Include...),
 		map[string]interface{}{"email": map[string]interface{}{"email": email}})
 
