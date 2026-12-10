@@ -1,7 +1,7 @@
 # `baton-cloudflare-zero-trust` [![Go Reference](https://pkg.go.dev/badge/github.com/conductorone/baton-cloudflare-zero-trust.svg)](https://pkg.go.dev/github.com/conductorone/baton-cloudflare-zero-trust) ![ci](https://github.com/conductorone/baton-cloudflare-zero-trust/actions/workflows/ci.yaml/badge.svg)
 
 `baton-cloudflare-zero-trust` is a connector for Cloudflare Zero Trust built using the [Baton SDK](https://github.com/conductorone/baton-sdk). It communicates with the Cloudflare API to sync data about users, access groups and roles in your Cloudflare Zero Trust organization.
-Check out [Baton](https://github.com/conductorone/baton) to learn more about the project in general.
+Check out [Baton](https://github.com/conductorone/baton-sdk) to learn more about the project in general.
 
 # Getting Started
 
@@ -26,13 +26,12 @@ baton resources
 
 ```
 docker run --rm -v $(pwd):/out -e BATON_ACCOUNT_ID=cloudflareAccountId -e BATON_API_TOKEN=cloudflareApiToken public.ecr.aws/conductorone/baton-cloudflare-zero-trust:latest -f "/out/sync.c1z"
-docker run --rm -v $(pwd):/out ghcr.io/conductorone/baton:latest -f "/out/sync.c1z" resources
 ```
 
 ## source
 
 ```
-go install github.com/conductorone/baton/cmd/baton@main
+git clone --depth 1 https://github.com/ConductorOne/baton-sdk && (cd baton-sdk && go install ./cmd/baton)
 go install github.com/conductorone/baton-cloudflare-zero-trust/cmd/baton-cloudflare-zero-trust@main
 
 BATON_ACCOUNT_ID=cloudflareAccountId BATON_API_TOKEN=cloudflareApiToken baton-cloudflare-zero-trust
