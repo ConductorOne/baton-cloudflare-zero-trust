@@ -42,9 +42,14 @@ baton resources
 
 `baton-cloudflare-zero-trust` will pull down information about the following Cloudflare Zero Trust resources:
 
-- Users
+- Users (Cloudflare account members and Zero Trust Access users)
 - Access Groups
 - Roles
+
+It can also provision access, when run with `--provisioning`:
+
+- Access group membership: grant adds an `email` rule for the user to the group's `Include` list; revoke removes it
+- Account roles: grant and revoke a role for an account member
 
 # Contributing, Support and Issues
 
