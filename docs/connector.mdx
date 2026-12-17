@@ -27,11 +27,12 @@ sidebarTitle: "Cloudflare Zero Trust"
   rules.
 - Accounts combine two Cloudflare sources into one list: account members and
   Zero Trust Access users. Only account members hold account roles, so a user
-  who exists only as an Access user has no role grants. An invitation that
-  hasn't been accepted yet appears after the member accepts it.
+  who exists only as an Access user has no role grants. A pending invitation
+  appears with status Pending once Cloudflare has assigned the member a user
+  ID; one without a user ID appears after it is accepted.
 - Roles can be granted and revoked only for account members. A request to
-  assign a role to an Access-only user fails with `role assignment requires
-  account membership`.
+  assign a role to an Access-only user fails with
+  `role assignment requires account membership`.
 
 ## Access group rules
 
@@ -110,11 +111,11 @@ requests cannot be carried out:
 | Revoke from someone whose `email` rule is the only rule in a group's `Include` list | **Refused.** Cloudflare rejects a group with an empty `Include` list. Delete or edit the group in Cloudflare instead. |
 | Revoke from someone who is not a member | **No change.** |
 
-C1 shows a **Revoke** action on these memberships too. For the two
-**Refused** rows, the connector leaves the group unchanged, the revoke task
-reports an error that names the rule to change, and C1 falls back to a manual
-deprovisioning task. Make the change in Cloudflare, then cancel or complete
-that task.
+C1 shows a **Revoke** action on memberships that come from a broad rule or
+from a group's only `Include` rule. For those, the connector leaves the group
+unchanged, the revoke task reports an error that names the rule to change, and
+C1 falls back to a manual deprovisioning task. Make the change in Cloudflare,
+then cancel or complete that task.
 
 Membership that comes from a nested Access group can't be removed from the
 outer group: the member belongs to the referenced group, not to this one. A
@@ -132,9 +133,9 @@ sync. Grants and revokes made from C1 appear as soon as their task completes.
 <Note>
 **Changes to the same group or member at the same moment can overwrite each
 other.** To grant or revoke, the connector reads the group's `Include` list
-(or the member's roles), changes it, and writes the whole list back.
-Cloudflare offers no way to detect a change made in between, so an edit made
-in the dashboard, or another grant or revoke on the same group or member,
+(or the member's roles or policies), changes it, and writes the whole list
+back. The connector doesn't check for a change made in between, so an edit
+made in the dashboard, or another grant or revoke on the same group or member,
 landing between the read and the write is lost. Avoid editing a group in
 Cloudflare while C1 is provisioning it, and check the group after a batch of
 changes.
