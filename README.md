@@ -48,7 +48,7 @@ baton resources
 
 It can also provision access, when run with `--provisioning`:
 
-- Access group membership: grant adds an `email` rule for the user to the group's `Include` list; revoke removes it. Some revokes are refused; see `docs/connector.mdx`
+- Access group membership: grant adds an `email` rule for the user to the group's `Include` list; revoke removes it. Some grants and revokes are refused or make no change; see `docs/connector.mdx`
 - Account roles: grant and revoke a role for an account member
 
 # Contributing, Support and Issues
