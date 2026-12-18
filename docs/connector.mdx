@@ -25,6 +25,19 @@ sidebarTitle: "Cloudflare Zero Trust"
   rules](#access-group-rules) below for exactly which rule types are
   evaluated, and a known limitation around nested-group `Require`/`Exclude`
   rules.
+- Accounts come from two Cloudflare sources: account members and Zero Trust
+  Access users. C1 reports Access group memberships and account roles only for
+  account members. A user who exists only as an Access user shows no group
+  memberships or roles, and a group membership granted to them from C1 is not
+  reported after the next sync. A pending invitation appears with status
+  Pending once Cloudflare has assigned the member a user ID; one without a
+  user ID appears after it is accepted.
+- Roles can be granted and revoked only for account members. A grant or
+  revoke for an Access-only user fails with
+  `role assignment requires account membership`.
+- For a member on Domain Scoped Roles, a grant adds the role for the whole
+  account. A revoke removes the role from every policy the member has,
+  including policies scoped to a single domain.
 
 ## Access group rules
 
@@ -99,12 +112,41 @@ requests cannot be carried out:
 | :--- | :--- |
 | Grant to someone a `Require` or `Exclude` rule keeps out | **Refused.** Change that rule in Cloudflare first. |
 | Grant to someone already admitted by a broad rule (`everyone`, `email_domain`) | **No change.** They already have access. |
-| Revoke from someone whose access comes from a broad rule | **Not offered.** That rule governs other members too. Change it in Cloudflare instead. |
-| Revoke from someone whose `email` rule is the only rule in a group's `Include` list | **Not offered.** Cloudflare rejects a group with an empty `Include` list. Delete or edit the group in Cloudflare instead. |
+| Revoke from someone whose access comes from a broad rule | **Refused.** That rule governs other members too. Change it in Cloudflare instead. |
+| Revoke from someone whose `email` rule is the only rule in a group's `Include` list | **Refused.** Cloudflare rejects a group with an empty `Include` list. Delete or edit the group in Cloudflare instead. |
 | Revoke from someone who is not a member | **No change.** |
 
-Membership that comes from a nested Access group is not revocable here
-either: the member belongs to the referenced group, not to this one.
+C1 may show a **Revoke** action on memberships that come from a broad rule or
+from a group's only `Include` rule. For those, the connector leaves the group
+unchanged and the revoke task fails with one of these errors:
+
+- `remains a member of this group through a rule that names more than one user; remove that rule in Cloudflare instead`
+- `would leave this group with no Include rules, which Cloudflare rejects; delete or edit the group in Cloudflare instead`
+
+C1 then falls back to a manual deprovisioning task. Make the change in
+Cloudflare, then cancel or complete that task.
+
+Membership that comes from a nested Access group can't be removed from the
+outer group: the member belongs to the referenced group, not to this one. The
+connector doesn't change either group for that revoke, so the member keeps
+access through the referenced group. If the member also has an `email` rule
+of their own in the outer group, the connector removes that rule, and they
+still keep access through the referenced group. To remove the access, remove
+the member from the referenced group in Cloudflare; C1 reflects it after the
+next full sync.
+
+### When membership changes appear in C1
+
+A change made directly in Cloudflare, such as a rule added, removed or edited
+in the dashboard, appears in C1 after the next full sync.
+
+<Note>
+**Changes to the same group or member at the same moment can overwrite each
+other.** An edit made in the Cloudflare dashboard, or another grant or revoke
+on the same group or member, can be lost if it lands while C1 is provisioning
+that group or member. Avoid editing a group in Cloudflare while C1 is
+provisioning it, and check the group after a batch of changes.
+</Note>
 
 ## Gather Cloudflare Zero Trust credentials
 
@@ -334,7 +376,7 @@ stringData:
   # BATON_EMAIL: <Email address for your Cloudflare Zero Trust account>
 
   # Optional: include if you want C1 to provision access using this connector
-  BATON_PROVISIONING: true
+  BATON_PROVISIONING: "true"
 ```
 
 Run `--help` to see all available configuration flags and environment variables.
@@ -357,7 +399,7 @@ spec:
     metadata:
       labels:
         app: baton-cloudflare-zero-trust
-        baton: true
+        baton: "true"
         baton-app: cloudflare-zero-trust
     spec:
       containers:
