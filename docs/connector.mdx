@@ -38,10 +38,11 @@ sidebarTitle: "Cloudflare Zero Trust"
 - For a member on Domain Scoped Roles, a grant adds the role for the whole
   account. A revoke removes the role from every policy the member has,
   including policies scoped to a single domain.
-- A member's last role can't be revoked. The revoke fails with
-  `account member must have either roles or policies, not both` and the
-  member keeps the role. Remove the member from the account in Cloudflare
-  instead.
+- A member's last role can't be revoked, because Cloudflare rejects a member
+  with no roles or policies. The member keeps the role, and C1 may show only
+  `unknown error` and keep retrying the revoke task. The connector's own
+  error is `account member must have either roles or policies, not both`. To
+  remove the access, remove the member from the account in Cloudflare.
 
 ## Access group rules
 

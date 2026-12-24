@@ -51,12 +51,14 @@ While developing the connector, please fill out this form. This information is n
 
 ## Known limitations
 
-`docs/connector.mdx` has the customer-facing wording for the first six items.
+`docs/connector.mdx` has the customer-facing wording for every item except the rate limit.
 
-- **Group rules**: only `email`, `email_domain` and `everyone` are fully evaluated. Nested groups are followed in `Include` only. Other rule types can make membership over- or under-reported.
+- **Group rules**: only `email`, `email_domain` and `everyone` are fully evaluated. Rules that name identities in another directory (email lists, IdP group claims, service tokens) can make membership over- or under-reported. Rules about the request, such as `ip` or `geo`, are skipped. A group whose `Include` list has no evaluated rule reports no members.
+- **Nested groups**: followed in `Include` only, and not reported when the outer group also has `Require` or `Exclude` rules that restrict membership.
 - **Group revokes**: refused when access comes from a broad rule or from the group's only `Include` rule. A revoke of nested membership leaves the access in place.
-- **Access-only users**: show no group memberships or roles. A group grant to one adds a rule in Cloudflare that later syncs do not report.
+- **Access-only users**: show no group memberships or roles. A group grant to one can add a rule in Cloudflare, but later syncs do not report the membership.
+- **Pending invitations**: a member Cloudflare has not assigned a user ID yet is not synced until the invitation is accepted.
 - **Domain Scoped Roles**: a grant applies to the whole account. A revoke removes the role from every policy the member has.
 - **Refresh and concurrency**: changes made in Cloudflare appear after the next full sync. Simultaneous changes to the same group or member can overwrite each other.
 - **Last role**: a member's last role cannot be revoked.
-- **Rate limit**: the connector sends at most 4 requests per second, to stay under [Cloudflare's limit](https://developers.cloudflare.com/fundamentals/api/reference/limits/) of 1,200 requests per 5 minutes per user. That limit is shared with the user's dashboard and other API activity.
+- **Rate limit**: the connector sends at most 4 requests per second, to stay within [Cloudflare's limit](https://developers.cloudflare.com/fundamentals/api/reference/limits/) of 1,200 requests per 5 minutes per user. That limit is shared with the user's dashboard and other API activity.
